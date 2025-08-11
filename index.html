@@ -1,0 +1,516 @@
+<!--
+  ONLINE WORK - Upgraded single-file site + admin dashboard
+  - Save as index.html and open in browser to test.
+  - Admin login: username "siteadmin"  password "EDSG11486@42034318re"
+  - To enable Google Sheets storage: paste your Apps Script Web App POST URL into Admin -> Settings -> Sheet Endpoint.
+  - This file stores admin content & hidden links in browser localStorage (visible to anyone on your machine). For production, host and use server-side storage.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Start Online Work</title>
+<style>
+  :root{--brand:#0b5ed7;--muted:#777;--card:#fff}
+  body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;background:#f2f6fb;color:#111}
+  header{background:linear-gradient(90deg,var(--brand),#2a9df4);color:#fff;padding:18px 12px;text-align:center}
+  .wrap{max-width:980px;margin:18px auto;padding:0 12px}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  .card{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 6px 18px rgba(9,30,66,0.06)}
+  h1,h2{margin:0 0 8px 0}
+  h1{font-size:22px}
+  img{max-width:100%;border-radius:8px}
+  button,input,select,textarea{font-family:inherit}
+  .btn{background:var(--brand);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--brand);border:1px solid rgba(11,94,215,0.15)}
+  .muted{color:var(--muted);font-size:14px}
+  .admin-panel{display:none}
+  label{display:block;margin-top:8px}
+  input[type="text"],input[type="url"],input[type="password"],select,textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #e6eef8;background:#fbfdff}
+  small{color:var(--muted)}
+  .row{display:flex;gap:10px}
+  .row>div{flex:1}
+  .list-item{border:1px dashed #e6eef8;padding:8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .center{text-align:center}
+  .hidden{display:none}
+  .actions{display:flex;gap:8px}
+  .danger{background:#e53935;color:#fff;border:none;padding:6px 8px;border-radius:6px;cursor:pointer}
+  footer{padding:12px;text-align:center;color:var(--muted);font-size:13px;margin-top:12px}
+  @media(min-width:800px){.grid{grid-template-columns:1fr 360px}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="siteTitle">Start Online Work</h1>
+  <div style="margin-top:8px">
+    <button class="btn" onclick="showLogin()">Admin Login</button>
+    <button class="btn ghost" onclick="previewAsVisitor()">Preview Visitor</button>
+  </div>
+</header>
+
+<div class="wrap grid">
+  <!-- MAIN VISITOR AREA -->
+  <main class="card" id="visitorView">
+    <h2 id="introTitle">How to Start Online Work</h2>
+    <p id="introText" class="muted">Simple, practical ways for you to begin earning online — freelancing, remote jobs, and small online businesses.</p>
+
+    <div id="sectionsArea"></div>
+
+    <h3>eBooks & Guides</h3>
+    <div id="ebooksArea"></div>
+
+    <h3>Recommended Tools & Courses</h3>
+    <div id="affiliatesArea"></div>
+
+    <h3>Want clients? Click below to sign up</h3>
+    <div class="card" id="getClientsCard">
+      <p class="muted" id="getClientsDesc">Sign up and we will send you leads and tips.</p>
+      <button class="btn" onclick="openGetClientsForm()">Click here to get clients</button>
+    </div>
+
+    <div style="margin-top:12px" id="hiddenButtonsArea"></div>
+
+    <hr style="margin:18px 0;border:none;border-top:1px solid #eef6ff" />
+    <p class="muted center">This demo stores data locally in your browser. For remote storage, set a Google Sheets Apps Script endpoint in Admin → Settings.</p>
+  </main>
+
+  <!-- ADMIN PANEL -->
+  <aside class="card admin-panel" id="adminPanel">
+    <h2>Admin Dashboard</h2>
+    <small class="muted">Logged in as <b id="adminNameLabel"></b></small>
+    <hr/>
+
+    <h3>Site settings</h3>
+    <label>Site Title<input id="adminSiteTitle" type="text" placeholder="Site Title"></label>
+    <label>Intro Title<input id="adminIntroTitle" type="text" placeholder="Intro Title"></label>
+    <label>Intro Text<textarea id="adminIntroText" placeholder="Short intro"></textarea></label>
+
+    <h3>Sections (Freelancing/Remote Jobs/Businesses)</h3>
+    <div id="sectionsAdmin"></div>
+    <button class="btn ghost" onclick="addSection()">+ Add Section</button>
+
+    <h3>eBooks (Buy links are hidden behind buttons)</h3>
+    <div id="ebooksAdmin"></div>
+    <button class="btn ghost" onclick="addEbook()">+ Add eBook</button>
+
+    <h3>Affiliate Links / Tools</h3>
+    <div id="affiliatesAdmin"></div>
+    <button class="btn ghost" onclick="addAffiliate()">+ Add Affiliate</button>
+
+    <h3>Hidden Buttons (any link)</h3>
+    <div id="hiddenButtonsAdmin"></div>
+    <button class="btn ghost" onclick="addHiddenButton()">+ Add Hidden Button</button>
+
+    <h3>Get Clients Form</h3>
+    <label>Form description<textarea id="adminGetClientsDesc" placeholder="Text shown above the button"></textarea></label>
+    <label>Google Forms URL (optional)<input id="adminGoogleFormUrl" type="url" placeholder="https://docs.google.com/forms/..." /></label>
+    <label>Google Sheets/Apps Script Endpoint (POST URL) - <small class="muted">use Apps Script web app URL to write to your sheet</small>
+      <input id="adminSheetEndpoint" type="url" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" />
+    </label>
+
+    <h3>Admin account</h3>
+    <label>Admin username<input id="adminUsername" type="text" /></label>
+    <label>Admin password<input id="adminPassword" type="password" /></label>
+    <small class="muted">Changing username/password updates the local admin credentials immediately.</small>
+
+    <div style="margin-top:12px" class="row">
+      <div><button class="btn" onclick="saveAdminSettings()">Save Settings</button></div>
+      <div><button class="btn ghost" onclick="exportData()">Export Data</button></div>
+    </div>
+
+    <div style="margin-top:10px" class="row">
+      <div><button class="danger" onclick="clearAll()">Delete ALL (reset)</button></div>
+      <div><button class="btn ghost" onclick="logoutAdmin()">Logout</button></div>
+    </div>
+
+    <hr/>
+    <small class="muted">Notes: Google Sheets requires you to publish an Apps Script web-app that accepts POST JSON. Data stored in localStorage on this device until you set the Sheet endpoint.</small>
+  </aside>
+</div>
+
+<!-- LOGIN MODAL -->
+<div id="loginModal" class="card" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:360px;display:none;z-index:80">
+  <h3 class="center">Admin Login</h3>
+  <label>Username<input id="loginUser" type="text" /></label>
+  <label>Password<input id="loginPass" type="password" /></label>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button class="btn" onclick="doLogin()">Login</button>
+    <button class="btn ghost" onclick="closeLogin()">Cancel</button>
+  </div>
+  <div id="loginMsg" class="muted" style="margin-top:8px"></div>
+</div>
+
+<!-- GET CLIENTS FORM MODAL -->
+<div id="clientsModal" class="card" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;display:none;z-index:90">
+  <h3 class="center">Get Clients - Sign Up</h3>
+  <label>Name<input id="clientName" type="text" /></label>
+  <label>Email<input id="clientEmail" type="email" /></label>
+  <label>Country
+    <select id="clientCountry">
+      <option value="">Select country</option>
+      <option>Kenya</option><option>Nigeria</option><option>Ghana</option><option>Uganda</option><option>Tanzania</option>
+      <option>South Africa</option><option>Egypt</option><option>Other</option>
+    </select>
+  </label>
+  <label>Skills (choose up to 2)
+    <select id="clientSkills" multiple size="4">
+      <option>Data entry</option><option>Writing</option><option>Graphic design</option><option>Social media</option>
+      <option>Web development</option><option>Virtual assistant</option><option>Translation</option><option>Other</option>
+    </select>
+  </label>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <button class="btn" onclick="submitClient()">Submit</button>
+    <button class="btn ghost" onclick="closeClients()">Cancel</button>
+  </div>
+  <div id="clientMsg" class="muted" style="margin-top:8px"></div>
+</div>
+
+<footer>Made for quick testing on a weak PC • Save & upload to GitHub Pages later to make it public</footer>
+
+<script>
+/* ========== INITIAL DEFAULT DATA ========== */
+const DEFAULT_ADMIN = { username: "siteadmin", password: "EDSG11486@42034318re" };
+const DEFAULT_SITE = {
+  title: "Start Online Work",
+  introTitle: "How to Start Online Work",
+  introText: "Simple, practical ways for you to begin earning online — freelancing, remote jobs, and small online businesses.",
+  sections: [
+    { id: idGen(), title: "Freelancing", text: "Work for clients worldwide using your skills.", img: "" },
+    { id: idGen(), title: "Remote Jobs", text: "Get hired by companies to work from home.", img: "" },
+    { id: idGen(), title: "Online Businesses", text: "Start your own online shop or service and grow.", img: "" }
+  ],
+  ebooks: [],         // {id, title, desc, hiddenLink, img}
+  affiliates: [],     // {id, title, desc, hiddenLink}
+  hiddenButtons: [],  // {id, label, hiddenLink}
+  getClientsDesc: "Sign up and we will send you leads and tips.",
+  googleFormUrl: "",
+  sheetEndpoint: "",  // apps script POST URL - kept hidden from visitors but stored in localStorage
+  admin: DEFAULT_ADMIN
+};
+
+/* ========= UTILITIES ========== */
+function idGen(){return 'id'+Math.random().toString(36).slice(2,9)}
+function qs(id){return document.getElementById(id)}
+function saveSite(data){localStorage.setItem('ow_siteData', JSON.stringify(data))}
+function loadSite(){return JSON.parse(localStorage.getItem('ow_siteData')||'null')}
+function ensureDefaults(){ if(!loadSite()){ saveSite(DEFAULT_SITE) } }
+
+/* ========== INIT ========== */
+ensureDefaults();
+renderAll();
+
+/* ========== RENDERING ========== */
+function renderAll(){
+  const data = loadSite();
+  qs('siteTitle').innerText = data.title || '';
+  qs('introTitle').innerText = data.introTitle || '';
+  qs('introText').innerText = data.introText || '';
+  // sections
+  const secArea = qs('sectionsArea'); secArea.innerHTML = '';
+  data.sections.forEach(s=>{
+    const el = document.createElement('div'); el.className='card'; el.style.marginTop='8px';
+    el.innerHTML = `<h3>${escapeHtml(s.title)}</h3>
+      ${s.img?`<img src="${s.img}" alt="">`:''}
+      <p>${escapeHtml(s.text)}</p>`;
+    secArea.appendChild(el);
+  });
+  // ebooks
+  const ebArea = qs('ebooksArea'); ebArea.innerHTML='';
+  data.ebooks.forEach(e=>{
+    const el = document.createElement('div'); el.className='card'; el.style.marginTop='8px';
+    el.innerHTML = `<h4>${escapeHtml(e.title)}</h4>
+      ${e.img?`<img src="${e.img}" alt="">`:''}
+      <p>${escapeHtml(e.desc)}</p>
+      <button class="btn" onclick="openHiddenLink('${e.id}')">Get Book</button>`;
+    ebArea.appendChild(el);
+  });
+  // affiliates
+  const afArea = qs('affiliatesArea'); afArea.innerHTML='';
+  data.affiliates.forEach(a=>{
+    const el = document.createElement('div'); el.className='list-item';
+    el.innerHTML = `<div><strong>${escapeHtml(a.title)}</strong><div class="muted">${escapeHtml(a.desc)}</div></div>
+      <div><button class="btn" onclick="openHiddenLink('${a.id}')">Open</button></div>`;
+    afArea.appendChild(el);
+  });
+  // hiddenButtons
+  const hbArea = qs('hiddenButtonsArea'); hbArea.innerHTML='';
+  data.hiddenButtons.forEach(b=>{
+    const el = document.createElement('span'); el.style.marginRight='8px';
+    el.innerHTML = `<button class="btn ghost" onclick="openHiddenLink('${b.id}')">${escapeHtml(b.label)}</button>`;
+    hbArea.appendChild(el);
+  });
+  // Get Clients description
+  qs('getClientsDesc').innerText = data.getClientsDesc || '';
+
+  // render admin side
+  if(document.querySelector('.admin-panel').style.display!=='none'){
+    populateAdminForm();
+  }
+}
+
+/* ========== ADMIN UI/CRUD ========== */
+function showLogin(){ qs('loginModal').style.display='block'; qs('loginUser').value=''; qs('loginPass').value=''; qs('loginMsg').innerText=''; }
+function closeLogin(){ qs('loginModal').style.display='none'; }
+function doLogin(){
+  const data = loadSite();
+  const user = qs('loginUser').value.trim();
+  const pass = qs('loginPass').value;
+  if(user === (data.admin?.username||DEFAULT_ADMIN.username) && pass === (data.admin?.password||DEFAULT_ADMIN.password)){
+    qs('loginModal').style.display='none';
+    qs('adminPanel').style.display='block';
+    qs('adminNameLabel').innerText = user;
+    populateAdminForm();
+  } else {
+    qs('loginMsg').innerText = 'Wrong credentials';
+  }
+}
+
+function populateAdminForm(){
+  const data = loadSite();
+  qs('adminSiteTitle').value = data.title || '';
+  qs('adminIntroTitle').value = data.introTitle || '';
+  qs('adminIntroText').value = data.introText || '';
+  qs('adminGetClientsDesc').value = data.getClientsDesc || '';
+  qs('adminGoogleFormUrl').value = data.googleFormUrl || '';
+  qs('adminSheetEndpoint').value = data.sheetEndpoint || '';
+  qs('adminUsername').value = data.admin?.username || DEFAULT_ADMIN.username;
+  qs('adminPassword').value = data.admin?.password || DEFAULT_ADMIN.password;
+
+  // sections admin
+  const sCont = qs('sectionsAdmin'); sCont.innerHTML='';
+  data.sections.forEach(s=>{
+    const d = document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div>
+        <strong>${escapeHtml(s.title)}</strong>
+        <div class="muted">${escapeHtml(s.text || '').slice(0,120)}</div>
+      </div>
+      <div class="actions">
+        <button class="btn ghost" onclick='editSection("${s.id}")'>Edit</button>
+        <button class="danger" onclick='deleteSection("${s.id}")'>Delete</button>
+      </div>`;
+    sCont.appendChild(d);
+  });
+
+  // ebooks admin
+  const ebCont = qs('ebooksAdmin'); ebCont.innerHTML='';
+  data.ebooks.forEach(e=>{
+    const d = document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div><strong>${escapeHtml(e.title)}</strong><div class="muted">${escapeHtml(e.desc).slice(0,120)}</div></div>
+      <div class="actions">
+        <button class="btn ghost" onclick='editEbook("${e.id}")'>Edit</button>
+        <button class="danger" onclick='deleteEbook("${e.id}")'>Delete</button>
+      </div>`;
+    ebCont.appendChild(d);
+  });
+
+  // affiliates admin
+  const afCont = qs('affiliatesAdmin'); afCont.innerHTML='';
+  data.affiliates.forEach(a=>{
+    const d = document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div><strong>${escapeHtml(a.title)}</strong><div class="muted">${escapeHtml(a.desc).slice(0,120)}</div></div>
+      <div class="actions">
+        <button class="btn ghost" onclick='editAffiliate("${a.id}")'>Edit</button>
+        <button class="danger" onclick='deleteAffiliate("${a.id}")'>Delete</button>
+      </div>`;
+    afCont.appendChild(d);
+  });
+
+  // hidden buttons admin
+  const hbCont = qs('hiddenButtonsAdmin'); hbCont.innerHTML='';
+  data.hiddenButtons.forEach(b=>{
+    const d = document.createElement('div'); d.className='list-item';
+    d.innerHTML = `<div><strong>${escapeHtml(b.label)}</strong></div>
+      <div class="actions">
+        <button class="btn ghost" onclick='editHiddenButton("${b.id}")'>Edit</button>
+        <button class="danger" onclick='deleteHiddenButton("${b.id}")'>Delete</button>
+      </div>`;
+    hbCont.appendChild(d);
+  });
+}
+
+/* ========== CRUD ACTIONS ========== */
+
+// Sections
+function addSection(){
+  const data = loadSite();
+  const s = { id:idGen(), title:"New Section", text:"Write description...", img:"" };
+  data.sections.push(s); saveSite(data); renderAll(); editSection(s.id);
+}
+function editSection(id){
+  const data = loadSite();
+  const s = data.sections.find(x=>x.id===id); if(!s) return;
+  const title = prompt("Section title:", s.title); if(title===null) return;
+  const text = prompt("Section text:", s.text); if(text===null) return;
+  s.title = title; s.text = text;
+  // image - prompt for dataURL or paste an image URL
+  const img = prompt("Paste image URL or DataURL (leave blank to keep):", s.img||'');
+  if(img!==null) s.img = img;
+  saveSite(data); renderAll();
+}
+function deleteSection(id){
+  if(!confirm('Delete this section?')) return;
+  let data = loadSite(); data.sections = data.sections.filter(x=>x.id!==id); saveSite(data); renderAll();
+}
+
+// Ebooks
+function addEbook(){
+  const data = loadSite();
+  const e = { id:idGen(), title:"New eBook", desc:"Short description...", hiddenLink:"", img:"" };
+  data.ebooks.push(e); saveSite(data); renderAll(); editEbook(e.id);
+}
+function editEbook(id){
+  const data = loadSite(); const e = data.ebooks.find(x=>x.id===id); if(!e) return;
+  const title = prompt("eBook title:", e.title); if(title===null) return;
+  const desc = prompt("eBook description:", e.desc); if(desc===null) return;
+  const hiddenLink = prompt("Paste eBook buy link (hidden). Example: https://gumroad.com/....", e.hiddenLink||'');
+  const img = prompt("Paste image URL or DataURL (optional):", e.img||'');
+  e.title=title; e.desc=desc; if(hiddenLink!==null) e.hiddenLink=hiddenLink; if(img!==null) e.img=img;
+  saveSite(data); renderAll();
+}
+function deleteEbook(id){
+  if(!confirm('Delete this eBook?')) return;
+  let data = loadSite(); data.ebooks = data.ebooks.filter(x=>x.id!==id); saveSite(data); renderAll();
+}
+
+// Affiliates
+function addAffiliate(){
+  const data = loadSite();
+  const a = { id:idGen(), title:"Affiliate title", desc:"Short description...", hiddenLink:"" };
+  data.affiliates.push(a); saveSite(data); renderAll(); editAffiliate(a.id);
+}
+function editAffiliate(id){
+  const data = loadSite(); const a = data.affiliates.find(x=>x.id===id); if(!a) return;
+  const title = prompt("Affiliate title:", a.title); if(title===null) return;
+  const desc = prompt("Affiliate description:", a.desc); if(desc===null) return;
+  const hiddenLink = prompt("Paste affiliate link (hidden):", a.hiddenLink||'');
+  a.title=title; a.desc=desc; if(hiddenLink!==null) a.hiddenLink=hiddenLink;
+  saveSite(data); renderAll();
+}
+function deleteAffiliate(id){
+  if(!confirm('Delete this affiliate?')) return;
+  let data = loadSite(); data.affiliates = data.affiliates.filter(x=>x.id!==id); saveSite(data); renderAll();
+}
+
+// Hidden Buttons
+function addHiddenButton(){
+  const data = loadSite();
+  const b = { id:idGen(), label:"Button label", hiddenLink:"" };
+  data.hiddenButtons.push(b); saveSite(data); renderAll(); editHiddenButton(b.id);
+}
+function editHiddenButton(id){
+  const data = loadSite(); const b = data.hiddenButtons.find(x=>x.id===id); if(!b) return;
+  const label = prompt("Button label:", b.label); if(label===null) return;
+  const hiddenLink = prompt("Paste the link to open (hidden):", b.hiddenLink||'');
+  b.label = label; if(hiddenLink!==null) b.hiddenLink = hiddenLink;
+  saveSite(data); renderAll();
+}
+function deleteHiddenButton(id){
+  if(!confirm('Delete this button?')) return;
+  let data = loadSite(); data.hiddenButtons = data.hiddenButtons.filter(x=>x.id!==id); saveSite(data); renderAll();
+}
+
+/* ========== OPEN HIDDEN LINKS (USER ACTION) ========== */
+function openHiddenLink(id){
+  const data = loadSite();
+  let item = data.ebooks.find(x=>x.id===id) || data.affiliates.find(x=>x.id===id) || data.hiddenButtons.find(x=>x.id===id);
+  if(!item) return alert('Link not found');
+  // open in new tab
+  window.open(item.hiddenLink || '#', '_blank');
+}
+
+/* ========== GET CLIENTS FORM ========== */
+function openGetClientsForm(){
+  qs('clientsModal').style.display='block'; qs('clientMsg').innerText=''; qs('clientName').value=''; qs('clientEmail').value=''; qs('clientCountry').value=''; qs('clientSkills').selectedIndex = -1;
+}
+function closeClients(){ qs('clientsModal').style.display='none'; }
+function submitClient(){
+  const name = qs('clientName').value.trim();
+  const email = qs('clientEmail').value.trim();
+  const country = qs('clientCountry').value;
+  const skills = Array.from(qs('clientSkills').selectedOptions).map(o=>o.value).slice(0,2);
+  if(!name || !email || !country){ qs('clientMsg').innerText='Please fill name, email and country'; return; }
+  const payload = { name, email, country, skills, ts: new Date().toISOString() };
+
+  const data = loadSite();
+  const sheetUrl = data.sheetEndpoint || '';
+  if(sheetUrl){
+    // try POST
+    fetch(sheetUrl, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      .then(r=>{ if(!r.ok) throw new Error('Network response not ok'); return r.text() })
+      .then(txt=>{
+        qs('clientMsg').innerText='Thanks! Your info was submitted.';
+        closeClients();
+      })
+      .catch(err=>{
+        // fallback to save locally
+        saveClientLocally(payload);
+        qs('clientMsg').innerText='Saved locally (sheet POST failed).';
+      });
+  } else if(data.googleFormUrl){
+    // open google form in new tab (can't send values automatically reliably), so direct user there
+    window.open(data.googleFormUrl, '_blank');
+    qs('clientMsg').innerText='Opening Google Form...';
+    setTimeout(()=>closeClients(),600);
+  } else {
+    // local fallback
+    saveClientLocally(payload);
+    qs('clientMsg').innerText='Saved locally. Set a Sheet endpoint in Admin to send to your sheet.';
+    setTimeout(()=>closeClients(),900);
+  }
+}
+function saveClientLocally(payload){
+  const clients = JSON.parse(localStorage.getItem('ow_clients')||'[]');
+  clients.push(payload);
+  localStorage.setItem('ow_clients', JSON.stringify(clients));
+}
+
+/* ========== ADMIN SAVE / EXPORT / RESET ========== */
+function saveAdminSettings(){
+  const data = loadSite();
+  data.title = qs('adminSiteTitle').value || data.title;
+  data.introTitle = qs('adminIntroTitle').value || data.introTitle;
+  data.introText = qs('adminIntroText').value || data.introText;
+  data.getClientsDesc = qs('adminGetClientsDesc').value || data.getClientsDesc;
+  data.googleFormUrl = qs('adminGoogleFormUrl').value || '';
+  data.sheetEndpoint = qs('adminSheetEndpoint').value || '';
+  data.admin = { username: qs('adminUsername').value || DEFAULT_ADMIN.username, password: qs('adminPassword').value || DEFAULT_ADMIN.password };
+  saveSite(data);
+  alert('Saved');
+  renderAll();
+}
+function exportData(){
+  const data = loadSite();
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'site-data.json'; a.click();
+}
+function clearAll(){
+  if(!confirm('This will delete all site data (reset). Continue?')) return;
+  localStorage.removeItem('ow_siteData'); localStorage.removeItem('ow_clients');
+  ensureDefaults(); renderAll(); alert('Reset complete');
+}
+function logoutAdmin(){
+  qs('adminPanel').style.display='none';
+}
+
+/* ========== VISITOR/ADMIN TOGGLE ========== */
+function previewAsVisitor(){ qs('adminPanel').style.display='none'; renderAll(); window.scrollTo(0,0) }
+
+/* ========== Page helpers ========== */
+function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') }
+
+/* ========== Editable quick prompts ========== */
+// Quick editing via simple prompts when admin is editing lists (already implemented).
+// When admin changes site title, click Save Settings to persist username, password, sheet endpoint, etc.
+
+/* ========== On first load: set admin defaults if missing ========== */
+(function initDefaults(){
+  let d = loadSite();
+  if(!d){ saveSite(DEFAULT_SITE); d = DEFAULT_SITE; }
+  if(!d.admin){ d.admin = DEFAULT_ADMIN; saveSite(d); }
+})();
+
+</script>
+</body>
+</html>
